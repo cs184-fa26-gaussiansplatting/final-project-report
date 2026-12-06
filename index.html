@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Converting 3D Meshes to 3D Gaussian Splats</title>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=default"></script>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+	<style>
+		:root {
+			--ink: #1f2328;
+			--muted: #57606a;
+			--border: #d0d7de;
+			--accent: #0969da;
+			--soft: #f6f8fa;
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			font-family: 'Inter', sans-serif;
+			line-height: 1.55;
+			color: var(--ink);
+			background: #fff;
+		}
+
+		.container {
+			max-width: 980px;
+			margin: 0 auto;
+			padding: 56px 24px 72px;
+		}
+
+		h1 {
+			text-align: center;
+			margin: 0 0 0.25rem;
+			font-size: 2rem;
+		}
+
+		h2 {
+			margin-top: 2.2rem;
+			padding-bottom: 0.35rem;
+			border-bottom: 1px solid var(--border);
+		}
+
+		h3 {
+			margin-top: 1.6rem;
+		}
+
+		p {
+			margin: 0.75rem 0;
+		}
+
+		.subtitle,
+		.team {
+			text-align: center;
+			color: var(--muted);
+			margin: 0.2rem 0;
+		}
+
+		.links {
+			text-align: center;
+			margin: 0.75rem 0 1.75rem;
+		}
+
+		.links a,
+		.links span {
+			margin: 0 0.3rem;
+		}
+
+		a {
+			color: var(--accent);
+			text-decoration: none;
+		}
+
+		a:hover {
+			text-decoration: underline;
+		}
+
+		code {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 0.92em;
+			background: var(--soft);
+			padding: 0.12em 0.3em;
+			border-radius: 4px;
+		}
+
+		figure {
+			margin: 1.5rem 0;
+			text-align: center;
+		}
+
+		figure img {
+			max-width: 100%;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+		}
+
+		figcaption {
+			margin-top: 0.5rem;
+			color: var(--muted);
+			font-size: 0.92rem;
+		}
+
+		.gallery {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 12px;
+			margin: 1rem 0;
+		}
+
+		.gallery img {
+			width: 100%;
+			height: auto;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+		}
+
+		.pipeline {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			align-items: stretch;
+			margin: 1.2rem 0 1.5rem;
+		}
+
+		.pipe-stage {
+			flex: 1 1 150px;
+			padding: 10px 12px;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			background: var(--soft);
+		}
+
+		.pipe-stage strong {
+			display: block;
+		}
+
+		.pipe-stage small {
+			color: var(--muted);
+		}
+
+		.pipe-arrow {
+			align-self: center;
+			color: var(--muted);
+			font-size: 1.4rem;
+		}
+
+		table {
+			width: 100%;
+			margin: 1rem 0;
+			border-collapse: collapse;
+		}
+
+		th,
+		td {
+			padding: 8px 10px;
+			border: 1px solid var(--border);
+			text-align: left;
+			vertical-align: top;
+		}
+
+		th {
+			background: var(--soft);
+		}
+
+		.metrics td:last-child {
+			text-align: center;
+			font-weight: 600;
+		}
+
+		.placeholder {
+			margin: 1rem 0;
+			padding: 28px 16px;
+			border: 1px dashed #8c959f;
+			border-radius: 8px;
+			background: var(--soft);
+			color: var(--muted);
+			text-align: center;
+		}
+
+		.todo {
+			padding: 0.15em 0.4em;
+			border: 1px solid #d4a72c;
+			border-radius: 6px;
+			background: #fff8c5;
+			color: #7d4e00;
+			font-weight: 600;
+		}
+
+		.todo-block {
+			margin: 1rem 0;
+			padding: 12px 16px;
+			border: 1px solid #d4a72c;
+			border-radius: 8px;
+			background: #fff8c5;
+			color: #7d4e00;
+		}
+
+		.muted {
+			color: var(--muted);
+		}
+
+		footer {
+			margin-top: 3rem;
+			padding-top: 1rem;
+			border-top: 1px solid var(--border);
+			text-align: center;
+			color: var(--muted);
+			font-size: 0.9rem;
+		}
+
+		@media (max-width: 700px) {
+			.container {
+				padding: 32px 16px 56px;
+			}
+
+			.gallery {
+				grid-template-columns: repeat(2, 1fr);
+			}
+
+			.pipeline {
+				flex-direction: column;
+			}
+
+			.pipe-arrow {
+				transform: rotate(90deg);
+			}
+		}
+	</style>
+</head>
+<body>
+	<!--
+	TODO before submission:
+	1. Make final-project-code public and verify the Code and PLY download links.
+	2. Add the final video and slides URLs.
+	3. Replace the Results placeholders with evaluate.py comparison images and PSNR/SSIM.
+	4. Fill in the contributions table.
+	5. Add a showcase GIF or short clip.
+	6. Replace the third lesson TODO after the emissive-texture experiment.
+	-->
+	<div class="container">
+		<h1>Converting 3D Meshes to 3D Gaussian Splats</h1>
+		<p class="subtitle">CS184 Final Project &middot; Fall 2026</p>
+		<p class="team">Team: Travis Le, Andrew Kim, Bharagth Ravindhran, Emma Yang</p>
+
+		<p class="links">
+			<a href="https://cs184-fa26-gaussiansplatting.github.io/final-project-report/">Webpage</a> &middot;
+			<a href="https://github.com/cs184-fa26-gaussiansplatting/final-project-report">GitHub Repository</a> &middot;
+			<a href="https://github.com/cs184-fa26-gaussiansplatting/final-project-code">Code</a> &middot;
+			<a href="#" class="todo-link">Final Video (TODO)</a> &middot;
+			<a href="#" class="todo-link">Slides (TODO)</a>
+		</p>
+
+		<h2>Abstract</h2>
+		<p>
+			We built a pipeline that converts a 3D mesh into a trained 3D Gaussian splat. The input is an
+			<code>.obj</code> model with materials and an HDRI environment; the output is a
+			SuperSplat-compatible <code>.ply</code> that can be viewed in real time. At the milestone, we had
+			completed the pre-training half of the pipeline: mesh sampling, Blender reference rendering, and
+			initial Gaussian conversion. In the final phase, we added training and refinement with
+			<code>gsplat</code>, background compositing, checkpointing, and evaluation against the Blender
+			reference views. The committed monkey result contains 156,113 Gaussians at SH degree 3.
+		</p>
+
+		<h2>Starting Point</h2>
+		<p>
+			At the milestone, our pipeline already took an <code>.obj</code> and its material file, sampled the
+			mesh into a point cloud, rendered reference images from an orbit of Blender cameras, and wrote an
+			initial splat <code>.ply</code>. The missing piece was the optimization stage.
+		</p>
+		<p>
+			For the final deliverable, we kept that front half of the pipeline and added a complete training
+			loop, densification and pruning, checkpointing, per-camera background compositing, and evaluation.
+			We used <code>gsplat</code> as the differentiable rasterizer. The sampling, camera export, Gaussian
+			initialization, training loop, compositing, and evaluation code are our own.
+		</p>
+
+		<h2>Technical Approach</h2>
+		<p>
+			Our pipeline has five stages: sample the mesh, render reference views, initialize Gaussians, train
+			and refine the splat, then evaluate and export the result.
+		</p>
+
+		<div class="pipeline">
+			<div class="pipe-stage"><strong>1. Sample mesh</strong><small>.obj + .mtl &rarr; points</small></div>
+			<div class="pipe-arrow">&rarr;</div>
+			<div class="pipe-stage"><strong>2. Render references</strong><small>Blender + HDRI &rarr; images + cameras</small></div>
+			<div class="pipe-arrow">&rarr;</div>
+			<div class="pipe-stage"><strong>3. Initialize Gaussians</strong><small>points &rarr; initial .ply</small></div>
+			<div class="pipe-arrow">&rarr;</div>
+			<div class="pipe-stage"><strong>4. Train + refine</strong><small>gsplat optimization &rarr; trained .ply</small></div>
+			<div class="pipe-arrow">&rarr;</div>
+			<div class="pipe-stage"><strong>5. Evaluate + export</strong><small>PSNR/SSIM + viewer output</small></div>
+		</div>
+
+		<h3>1. Mesh Sampling</h3>
+		<p>
+			<code>sample.py</code> loads the OBJ and its material library, triangulates faces, and skips
+			degenerate triangles. It samples points proportionally to triangle area, then uses uniform
+			barycentric coordinates inside each chosen triangle. For each sample, it interpolates UVs and
+			samples the material's diffuse texture; if a face has no UVs or texture, it falls back to the
+			material's <code>Kd</code> color. The output stores positions, colors, and normals in a NumPy file,
+			with an optional PLY preview. For the larger monkey scene, we increased the point budget so the
+			initial cloud covered the mesh more densely.
+		</p>
+
+		<h3>2. Reference Capture</h3>
+		<p>
+			<code>setup_scene.py</code> runs Blender in background mode. It imports the mesh with explicit
+			<code>NEGATIVE_Z</code> forward and <code>Y</code> up axes, computes the mesh center and radius in
+			world space, and places cameras on three orbit rings: horizontal, vertical in X&ndash;Z, and
+			vertical in Y&ndash;Z. The orbit radius scales with the mesh by default.
+		</p>
+		<p>
+			Each camera renders a 1024&times;1024 Cycles image and a background-only plate. For every camera we
+			export Blender's exact world-to-camera matrix, intrinsics, and image and background paths to
+			<code>cameras.json</code>. We use these exact matrices directly instead of reconstructing poses from
+			look-at directions. The committed reference set contains 24 views.
+		</p>
+
+		<h3>3. Gaussian Initialization</h3>
+		<p>
+			<code>convert.py</code> and <code>io_utils.py</code> turn each sampled point into a Gaussian. The
+			position and normal are transformed from OBJ Y-up to Blender Z-up and then into SuperSplat and
+			<code>gsplat</code> coordinates. The point color becomes the SH DC coefficient, the scale is stored
+			in log-space, the quaternion is built from the surface normal and stored in WXYZ order, and opacity
+			is stored as a logit.
+		</p>
+		<p>
+			The initial scale defaults to <code>0.001</code> and can optionally be estimated from nearest-neighbor
+			point spacing. Training uses the same parameterization, so the initial preview and the trained PLY
+			follow the same conventions.
+		</p>
+
+		<h3>4. Training and Refinement</h3>
+		<p>
+			<code>train.py</code> uses <code>gsplat</code>'s differentiable rasterizer in our own training loop.
+			Each step renders a randomly chosen reference camera, composites the splats over that camera's
+			background plate with <code>colors + (1 - alpha) * background</code>, and minimizes
+			<code>L1 + 0.2 * (1 - SSIM)</code>.
+		</p>
+		<p>
+			We use separate Adam optimizers for means, SH, scales, quaternions, and opacities, with exponential
+			learning-rate decay. SH degree starts at 0 and increases every 1000 steps up to degree 3.
+			Densification and pruning use <code>DefaultStrategy</code>, starting at step 500 and running every
+			100 steps. The default run is 2000 iterations. Checkpoints every 500 steps store parameters,
+			optimizer state, strategy state, and RNG state so a Colab session can resume.
+		</p>
+
+		<h3>5. Evaluation and Export</h3>
+		<p>
+			<code>evaluate.py</code> reads the trained PLY, infers the SH degree from the number of color
+			coefficients, and renders every reference camera. It uses the same background compositing as
+			training and reports per-camera and mean PSNR/SSIM. It also writes side-by-side reference and render
+			images. The trained PLY is the final viewer-ready output; it can be downloaded and opened in
+			SuperSplat.
+		</p>
+
+		<h3>How Our Approach Differed from the References</h3>
+		<p>
+			The original 3D Gaussian Splatting pipeline starts from a set of images and uses Structure from
+			Motion to recover sparse points and camera poses. We start from a known mesh, and Blender produces
+			both the reference images and exact camera calibration. Our pipeline therefore does not need SfM or
+			pose estimation.
+		</p>
+		<ul>
+			<li>
+				Our initial Gaussians come from surface samples of the mesh rather than sparse SfM points. Each
+				sample carries a surface normal, which we use to orient the initial Gaussian.
+			</li>
+			<li>
+				Our reference images are controlled Blender renders with an HDRI background. We render a
+				background-only plate for each camera and composite it explicitly during training and evaluation
+				rather than treating the background as part of the radiance field.
+			</li>
+			<li>
+				We wrote our own training loop around <code>gsplat</code>'s rasterizer and used
+				<code>gsplat</code>'s <code>DefaultStrategy</code> for densification. We did not use the original
+				3DGS training code, pose optimization, or depth and normal regularization.
+			</li>
+			<li>
+				Our camera rig is a fixed set of orbit rings rather than adaptive or learned camera placement. We
+				also do not support relighting; the trained splat reproduces the appearance baked into the Blender
+				references.
+			</li>
+			<li>
+				Compared with pose-free sparse-view methods such as DUSt3R and InstantSplat, we avoid pose
+				estimation entirely by assuming a known mesh and a calibrated render rig.
+			</li>
+		</ul>
+
+		<h2>Problems Encountered</h2>
+
+		<p>
+			<strong>Sampling coverage.</strong> Our sampler used a fixed number of area-weighted random points.
+			This worked for the small test mesh, but on the larger monkey model, broad flat areas received most
+			of the samples while thin and detailed regions received few, so the initial cloud did not cover the
+			surface evenly. We fixed this by increasing the point budget for the larger scene and relying on
+			densification during training to add Gaussians in under-covered regions.
+		</p>
+
+		<p>
+			<strong>Camera calibration.</strong> We first tried to reconstruct Blender's cameras from object
+			positions and look-at directions. The views near the orbit poles were inconsistent, and it was hard
+			to tell whether errors came from the cameras or from training. We fixed this by exporting Blender's
+			exact view matrices and intrinsics and using them directly in training and evaluation.
+		</p>
+
+		<p>
+			<strong>Small Gaussians and holes.</strong> We initialized each point as a very small Gaussian.
+			Training could not fill the gaps between them, especially on curved or detailed surfaces, so the
+			trained renders had visible holes. We fixed this by adding an option to estimate the initial Gaussian
+			scale from point spacing and by using densification during training. The holes were the clearest sign
+			that initialization and density control had to be designed together.
+		</p>
+
+		<h2>Lessons Learned</h2>
+		<ul>
+			<li>
+				<strong>Meshes and splats are different rendering primitives.</strong> We learned that a triangle
+				mesh and a Gaussian splat are not just two ways to store the same object. A mesh has a connected
+				surface with explicit triangles and normals, while a splat cloud is a set of overlapping, stretched
+				ellipses with transparency. Moving from mesh rendering to splats meant rethinking sampling,
+				coverage, and blending instead of treating it as a simple export step. This connected directly to
+				the rasterization and geometry-representation topics from class.
+			</li>
+			<li>
+				<strong>Coverage was one of our biggest constraints.</strong> The holes in our trained output were
+				one of the biggest problems we ran into. They came from sparse initial points and small initial
+				Gaussians, and we could not fix them by only tuning the loss. We also had to increase point
+				density, adjust the initial scale, and use densification. This made the sampling and optimization
+				material from class much more concrete.
+			</li>
+			<li>
+				<strong>TODO:</strong> Need one more lesson (maybe related to emissive textures?)
+			</li>
+		</ul>
+
+		<h2>Results</h2>
+		<p>
+			The committed trained monkey splat contains 156,113 Gaussians at SH degree 3, with 24 Blender
+			reference views at 1024&times;1024 resolution. The PLY can be downloaded and opened in SuperSplat.
+		</p>
+
+		<h3>Reference-View Metrics</h3>
+		<p class="muted">
+			These values will be filled in from the final <code>evaluate.py</code> run.
+		</p>
+		<table class="metrics">
+			<tr>
+				<th>Metric</th>
+				<th>Value</th>
+			</tr>
+			<tr>
+				<td>Mean PSNR</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+			<tr>
+				<td>Mean SSIM</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+		</table>
+
+		<h3>Reference/Render Comparison</h3>
+		<div class="placeholder">
+			TODO: add side-by-side comparison images from <code>evaluate.py</code>.
+		</div>
+
+		<h3>Reference Views</h3>
+		<p class="muted">
+			These are six of the 24 Blender reference renders used to train and evaluate the splat.
+		</p>
+		<div class="gallery">
+			<img src="assets/reference/monkey_cam00.jpg" alt="Monkey reference view from camera 00">
+			<img src="assets/reference/monkey_cam04.jpg" alt="Monkey reference view from camera 04">
+			<img src="assets/reference/monkey_cam08.jpg" alt="Monkey reference view from camera 08">
+			<img src="assets/reference/monkey_cam12.jpg" alt="Monkey reference view from camera 12">
+			<img src="assets/reference/monkey_cam16.jpg" alt="Monkey reference view from camera 16">
+			<img src="assets/reference/monkey_cam20.jpg" alt="Monkey reference view from camera 20">
+		</div>
+
+		<h3>View the Splat</h3>
+		<p>
+			<a href="https://raw.githubusercontent.com/cs184-fa26-gaussiansplatting/final-project-code/main/output/monkey/trained.ply">Download the trained PLY</a>
+			and open it in <a href="https://superspl.at/editor">SuperSplat</a>.
+		</p>
+
+		<h3>Showcase Clip</h3>
+		<div class="placeholder">
+			TODO: add a short orbit clip or GIF of the trained splat for the final showcase.
+		</div>
+
+		<h2>References</h2>
+		<ol>
+			<li>
+				B. Kerbl, G. Kopanas, T. Leimk&uuml;hler, and G. Drettakis, "3D Gaussian Splatting for Real-Time
+				Radiance Field Rendering," <i>ACM Trans. Graph.</i>, vol. 42, no. 4, Art. no. 139, Jul. 2023.
+				<a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/</a>
+			</li>
+			<li>
+				D. Ebert et al., "Introduction to 3D Gaussian Splatting," Hugging Face Blog, Sep. 18, 2023.
+				<a href="https://huggingface.co/blog/gaussian-splatting">https://huggingface.co/blog/gaussian-splatting</a>
+			</li>
+			<li>
+				S. Wang, V. Leroy, Y. Cabon, B. Chidlovskii, and J. Revaud, "DUSt3R: Geometric 3D Vision Made
+				Easy," in <i>Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)</i>, 2024, pp.
+				20697&ndash;20709. <a href="https://arxiv.org/abs/2312.14132">https://arxiv.org/abs/2312.14132</a>
+			</li>
+			<li>
+				V. Leroy, Y. Cabon, and J. Revaud, "Grounding Image Matching in 3D with MASt3R," in
+				<i>Proc. Eur. Conf. Comput. Vis. (ECCV)</i>, 2024.
+				<a href="https://arxiv.org/abs/2406.09756">https://arxiv.org/abs/2406.09756</a>
+			</li>
+			<li>
+				Z. Fan et al., "InstantSplat: Unbounded Sparse-View Pose-Free Gaussian Splatting in 40 Seconds,"
+				arXiv preprint arXiv:2403.20309, 2024.
+				<a href="https://arxiv.org/abs/2403.20309">https://arxiv.org/abs/2403.20309</a>
+			</li>
+			<li>
+				Y. Chen et al., "MVSplat: Efficient 3D Gaussian Splatting from Sparse Multi-View Images," arXiv
+				preprint arXiv:2403.14627, 2024.
+				<a href="https://arxiv.org/abs/2403.14627">https://arxiv.org/abs/2403.14627</a>
+			</li>
+			<li>
+				B. Smart, C. Zheng, I. Laina, and V. A. Prisacariu, "Splatt3R: Zero-shot Gaussian Splatting from
+				Uncalibrated Image Pairs," arXiv preprint arXiv:2408.13912, 2024.
+				<a href="https://arxiv.org/abs/2408.13912">https://arxiv.org/abs/2408.13912</a>
+			</li>
+			<li>
+				B. Ye et al., "No Pose, No Problem: Surprisingly Simple 3D Gaussian Splats from Sparse Unposed
+				Images," in <i>Proc. Int. Conf. Learn. Represent. (ICLR)</i>, 2025.
+				<a href="https://arxiv.org/abs/2410.24207">https://arxiv.org/abs/2410.24207</a>
+			</li>
+			<li>
+				Z. Tang et al., "MV-DUSt3R+: Single-Stage Scene Reconstruction from Sparse Views in 2 Seconds," in
+				<i>Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)</i>, 2025, pp. 5283&ndash;5293.
+				<a href="https://arxiv.org/abs/2412.06974">https://arxiv.org/abs/2412.06974</a>
+			</li>
+			<li>
+				<code>gsplat</code>: An open-source library for Gaussian Splatting.
+				<a href="https://github.com/nerfstudio-project/gsplat">https://github.com/nerfstudio-project/gsplat</a>
+			</li>
+			<li>
+				Blender Foundation, "Blender."
+				<a href="https://www.blender.org/">https://www.blender.org/</a>
+			</li>
+			<li>
+				PlayCanvas, "SuperSplat."
+				<a href="https://superspl.at/">https://superspl.at/</a>
+			</li>
+		</ol>
+
+		<h2>Contributions</h2>
+		<p class="muted">Contribution details are still being finalized.</p>
+		<table>
+			<tr>
+				<th>Team Member</th>
+				<th>Contributions</th>
+			</tr>
+			<tr>
+				<td>Travis Le</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+			<tr>
+				<td>Andrew Kim</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+			<tr>
+				<td>Bharagth Ravindhran</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+			<tr>
+				<td>Emma Yang</td>
+				<td><span class="todo">TODO</span></td>
+			</tr>
+		</table>
+
+		<footer>
+			CS184/284A Final Project &middot; Fall 2026 &middot; Page last updated December 2026
+		</footer>
+	</div>
+</body>
+</html>
