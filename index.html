@@ -229,7 +229,18 @@
 				transform: rotate(90deg);
 			}
 		}
+		.viewer-frame {
+			display: block;
+			width: 100%;
+			height: min(75vh, 700px);
+			min-height: 420px;
+			border: 0;
+			border-radius: 8px;
+			background: #000;
+		}
+
 	</style>
+
 </head>
 <body>
 	<!--
@@ -253,6 +264,8 @@
 			<a href="#" class="todo-link">Final Video (TODO)</a> &middot;
 			<a href="#" class="todo-link">Slides (TODO)</a>
 		</p>
+
+		<iframe class="viewer-frame" src="trained_monkey.html" title="Interactive trained monkey Gaussian splat"></iframe>
 
 		<h2>Abstract</h2>
 		<p>
