@@ -247,10 +247,11 @@
 	TODO before submission:
 	1. Make final-project-code public and verify the Code and PLY download links.
 	2. Add the final video and slides URLs.
-	3. Replace the Results placeholders with evaluate.py comparison images and PSNR/SSIM.
-	4. Fill in the contributions table.
-	5. Add a showcase GIF or short clip.
-	6. Replace the third lesson TODO after the emissive-texture experiment.
+	3. Replace the Results placeholders with initial/final splat images, training progression,
+	   evaluate.py comparison images, and PSNR/SSIM.
+	4. Add trained renders for the test cube and metal ring.
+	5. Add a transparent-object example if available.
+	6. Add a showcase GIF or short clip.
 	-->
 	<div class="container">
 		<h1>Converting 3D Meshes to 3D Gaussian Splats</h1>
@@ -269,13 +270,19 @@
 
 		<h2>Abstract</h2>
 		<p>
-			We built a pipeline that converts a 3D mesh into a trained 3D Gaussian splat. The input is an
-			<code>.obj</code> model with materials and an HDRI environment; the output is a
-			SuperSplat-compatible <code>.ply</code> that can be viewed in real time. At the milestone, we had
-			completed the pre-training half of the pipeline: mesh sampling, Blender reference rendering, and
-			initial Gaussian conversion. In the final phase, we added training and refinement with
-			<code>gsplat</code>, background compositing, checkpointing, and evaluation against the Blender
-			reference views. The committed monkey result contains 156,113 Gaussians at SH degree 3.
+			We present a pipeline that converts a 3D mesh into a trained 3D Gaussian splat. Starting from an
+			<code>.obj</code> model with materials and an HDRI environment, we render reference images and camera
+			calibrations in Blender, sample points from the mesh surface with texture colors and normals, and
+			initialize a Gaussian splat from those samples. We then train the splats with <code>gsplat</code>,
+			compositing background-only renders under the Gaussian renders so the training target and rendered
+			background match. The output is a SuperSplat-compatible <code>.ply</code> that can be viewed in real
+			time. Unlike the original 3D Gaussian Splatting pipeline, our approach does not need Structure from
+			Motion or pose estimation because the mesh and cameras are known. We evaluated the pipeline on
+			several meshes and found the most success with opaque objects, including a textured monkey, a test
+			cube with a light shader, and a metal ring with reflections. Transparent objects remain a limitation
+			because their splats can blend with the background and look correct in comparisons while still
+			having holes and incorrect colors. The committed monkey result contains 156,113 Gaussians at SH
+			degree 3.
 		</p>
 
 		<h2>Starting Point</h2>
@@ -293,91 +300,72 @@
 
 		<h2>Technical Approach</h2>
 		<p>
-			Our pipeline has five stages: sample the mesh, render reference views, initialize Gaussians, train
-			and refine the splat, then evaluate and export the result.
+			Our pipeline takes a mesh, renders it from a set of Blender cameras, converts sampled surface points
+			into Gaussians, and trains the splats against the renders. Most of the codebase is our own. The main
+			external pieces are <code>gsplat</code> for training and densification, and Blender's Python API for
+			scene setup and rendering.
 		</p>
 
 		<div class="pipeline">
-			<div class="pipe-stage"><strong>1. Sample mesh</strong><small>.obj + .mtl &rarr; points</small></div>
+			<div class="pipe-stage"><strong>1. Blender rendering</strong><small>mesh + HDRI &rarr; references + cameras</small></div>
 			<div class="pipe-arrow">&rarr;</div>
-			<div class="pipe-stage"><strong>2. Render references</strong><small>Blender + HDRI &rarr; images + cameras</small></div>
+			<div class="pipe-stage"><strong>2. Sample point cloud</strong><small>.obj + .mtl + textures &rarr; points</small></div>
 			<div class="pipe-arrow">&rarr;</div>
-			<div class="pipe-stage"><strong>3. Initialize Gaussians</strong><small>points &rarr; initial .ply</small></div>
+			<div class="pipe-stage"><strong>3. Train Gaussian splats</strong><small>gsplat optimization &rarr; trained .ply</small></div>
 			<div class="pipe-arrow">&rarr;</div>
-			<div class="pipe-stage"><strong>4. Train + refine</strong><small>gsplat optimization &rarr; trained .ply</small></div>
-			<div class="pipe-arrow">&rarr;</div>
-			<div class="pipe-stage"><strong>5. Evaluate + export</strong><small>PSNR/SSIM + viewer output</small></div>
+			<div class="pipe-stage"><strong>4. Evaluate + export</strong><small>train_eval + viewer output</small></div>
 		</div>
 
-		<h3>1. Mesh Sampling</h3>
+		<h3>1. Blender Rendering</h3>
 		<p>
-			<code>sample.py</code> loads the OBJ and its material library, triangulates faces, and skips
-			degenerate triangles. It samples points proportionally to triangle area, then uses uniform
-			barycentric coordinates inside each chosen triangle. For each sample, it interpolates UVs and
-			samples the material's diffuse texture; if a face has no UVs or texture, it falls back to the
-			material's <code>Kd</code> color. The output stores positions, colors, and normals in a NumPy file,
-			with an optional PLY preview. For the larger monkey scene, we increased the point budget so the
-			initial cloud covered the mesh more densely.
+			<code>setup_scene.py</code> sets up the object in a Blender scene with the given mesh and HDRI. It
+			also generates the camera orbit we use to capture the object. The script outputs two types of
+			renders. The first is mesh and background, which we use as reference images for training. The second
+			is background only, which we composite under the splat render so the trained image and reference
+			image match closely. The script also writes the generated camera information to
+			<code>cameras.json</code>.
 		</p>
 
-		<h3>2. Reference Capture</h3>
+		<h3>2. Sampling Point Cloud</h3>
 		<p>
-			<code>setup_scene.py</code> runs Blender in background mode. It imports the mesh with explicit
-			<code>NEGATIVE_Z</code> forward and <code>Y</code> up axes, computes the mesh center and radius in
-			world space, and places cameras on three orbit rings: horizontal, vertical in X&ndash;Z, and
-			vertical in Y&ndash;Z. The orbit radius scales with the mesh by default.
-		</p>
-		<p>
-			Each camera renders a 1024&times;1024 Cycles image and a background-only plate. For every camera we
-			export Blender's exact world-to-camera matrix, intrinsics, and image and background paths to
-			<code>cameras.json</code>. We use these exact matrices directly instead of reconstructing poses from
-			look-at directions. The committed reference set contains 24 views.
+			<code>sample.py</code> reads the mesh files: the <code>.obj</code>, <code>.mtl</code>, and textures.
+			It samples triangles by probability according to their area, so larger triangles are sampled more.
+			For each chosen triangle, it picks a random point in the triangle and uses barycentric coordinates to
+			sample the color from the texture and the normal. It outputs an <code>.npy</code> file that stores
+			the points, colors, and normals.
 		</p>
 
-		<h3>3. Gaussian Initialization</h3>
+		<h3>3. Training Gaussian Splats</h3>
 		<p>
-			<code>convert.py</code> and <code>io_utils.py</code> turn each sampled point into a Gaussian. The
-			position and normal are transformed from OBJ Y-up to Blender Z-up and then into SuperSplat and
-			<code>gsplat</code> coordinates. The point color becomes the SH DC coefficient, the scale is stored
-			in log-space, the quaternion is built from the surface normal and stored in WXYZ order, and opacity
-			is stored as a logit.
+			The point cloud is used to create the initial Gaussian splats. Each splat starts with a sampled
+			surface point as its position, the sampled color as a spherical harmonic, a scale estimated from
+			nearest-neighbor spacing when <code>AUTO_INIT_SCALE</code> or <code>--auto-init-scale</code> is
+			enabled, the sampled surface normal as its rotation, and an opacity of <code>1.0</code> by default.
 		</p>
 		<p>
-			The initial scale defaults to <code>0.001</code> and can optionally be estimated from nearest-neighbor
-			point spacing. Training uses the same parameterization, so the initial preview and the trained PLY
-			follow the same conventions.
-		</p>
-
-		<h3>4. Training and Refinement</h3>
-		<p>
-			<code>train.py</code> uses <code>gsplat</code>'s differentiable rasterizer in our own training loop.
-			Each step renders a randomly chosen reference camera, composites the splats over that camera's
-			background plate with <code>colors + (1 - alpha) * background</code>, and minimizes
-			<code>L1 + 0.2 * (1 - SSIM)</code>.
-		</p>
-		<p>
-			We use separate Adam optimizers for means, SH, scales, quaternions, and opacities, with exponential
-			learning-rate decay. SH degree starts at 0 and increases every 1000 steps up to degree 3.
-			Densification and pruning use <code>DefaultStrategy</code>, starting at step 500 and running every
-			100 steps. The default run is 2000 iterations. Checkpoints every 500 steps store parameters,
-			optimizer state, strategy state, and RNG state so a Colab session can resume.
+			After loading the reference images, background images, and camera data, training runs for a number of
+			iterations set by <code>ITERATIONS</code>. In each iteration, we pick a random camera, produce an
+			image with the <code>gsplat</code> library using the Gaussian splats and camera data, and composite
+			that Gaussian render over the background image. We then compare the Gaussian render with the reference
+			render, compute the loss, and use it to gradually change the splat parameters. Densification, the
+			process of growing and pruning extra splats, is also included as part of the <code>gsplat</code>
+			library. Training outputs the final trained splat as a <code>.ply</code>.
 		</p>
 
-		<h3>5. Evaluation and Export</h3>
+		<h3>4. Evaluation and Outputs</h3>
 		<p>
-			<code>evaluate.py</code> reads the trained PLY, infers the SH degree from the number of color
-			coefficients, and renders every reference camera. It uses the same background compositing as
-			training and reports per-camera and mean PSNR/SSIM. It also writes side-by-side reference and render
-			images. The trained PLY is the final viewer-ready output; it can be downloaded and opened in
-			SuperSplat.
+			Training also outputs a <code>train_eval</code> folder with side-by-side comparisons of the Gaussian
+			and reference renders for every camera. It stores a folder for every 500th iteration and the final
+			output as well. We use these comparisons to inspect training progress. The final trained
+			<code>.ply</code> can be opened in SuperSplat.
 		</p>
 
 		<h3>How Our Approach Differed from the References</h3>
 		<p>
-			The original 3D Gaussian Splatting pipeline starts from a set of images and uses Structure from
-			Motion to recover sparse points and camera poses. We start from a known mesh, and Blender produces
-			both the reference images and exact camera calibration. Our pipeline therefore does not need SfM or
-			pose estimation.
+			The original 3D Gaussian Splatting pipeline starts from images and uses Structure from Motion to
+			recover sparse points and camera poses. We start from a known mesh, and Blender produces both the
+			reference images and exact camera calibration. Our pipeline therefore does not need SfM or pose
+			estimation.
 		</p>
 		<ul>
 			<li>
@@ -391,8 +379,8 @@
 			</li>
 			<li>
 				We wrote our own training loop around <code>gsplat</code>'s rasterizer and used
-				<code>gsplat</code>'s <code>DefaultStrategy</code> for densification. We did not use the original
-				3DGS training code, pose optimization, or depth and normal regularization.
+				<code>gsplat</code>'s densification. We did not use the original 3DGS training code, pose
+				optimization, or depth and normal regularization.
 			</li>
 			<li>
 				Our camera rig is a fixed set of orbit rings rather than adaptive or learned camera placement. We
@@ -408,26 +396,37 @@
 		<h2>Problems Encountered</h2>
 
 		<p>
-			<strong>Sampling coverage.</strong> Our sampler used a fixed number of area-weighted random points.
-			This worked for the small test mesh, but on the larger monkey model, broad flat areas received most
-			of the samples while thin and detailed regions received few, so the initial cloud did not cover the
-			surface evenly. We fixed this by increasing the point budget for the larger scene and relying on
-			densification during training to add Gaussians in under-covered regions.
+			<strong>Our initial Gaussian splats looked like large blobs of color.</strong> The main issue
+			appeared to be how scale was interpreted in the splat files. We fixed the scale handling and added
+			auto-scaling, which estimates an initial scale based on the spacing between nearest-neighbor points.
 		</p>
 
 		<p>
-			<strong>Camera calibration.</strong> We first tried to reconstruct Blender's cameras from object
-			positions and look-at directions. The views near the orbit poles were inconsistent, and it was hard
-			to tell whether errors came from the cameras or from training. We fixed this by exporting Blender's
-			exact view matrices and intrinsics and using them directly in training and evaluation.
+			<strong>The rotation mapping from Blender to SuperSplat did not match.</strong> Attempts to fix it
+			caused the cameras to mismatch during training. We fixed the main camera issues, so the cameras now
+			match during training, but the rotation mapping is still incorrect. We decided not to spend more time
+			on it.
 		</p>
 
 		<p>
-			<strong>Small Gaussians and holes.</strong> We initialized each point as a very small Gaussian.
-			Training could not fill the gaps between them, especially on curved or detailed surfaces, so the
-			trained renders had visible holes. We fixed this by adding an option to estimate the initial Gaussian
-			scale from point spacing and by using densification during training. The holes were the clearest sign
-			that initialization and density control had to be designed together.
+			<strong>Background bleeding.</strong> When we compared the reference renders with the Gaussian splat
+			renders, the black or missing background in the splat renders caused a bleeding effect where splats
+			spread out from the mesh. We think this happened because the splats were trying to recreate the
+			background in the reference renders as well. Making the splat background the same color as the
+			reference background helped, but it did not fully fix the issue on some backgrounds. The best fix was
+			to render background-only images and composite them under the Gaussian splat render so the
+			backgrounds matched exactly.
+		</p>
+
+		<p>
+			<strong>Transparent objects do not turn out well.</strong> This is a consequence of how the
+			backgrounds are handled. If the Gaussian splats try to recreate transparent objects with lower
+			opacity, the comparison between the reference and splat renders can look almost identical. However,
+			the final splat is full of holes and has incorrect coloring, especially red and green. We think this
+			happens because the splat's transparency mixes with the background, so it looks correct at certain
+			camera angles even though the splat is not fully formed. This is not a problem for opaque objects
+			because they cover the background behind them, so there is no mistaking the splat with the
+			background.
 		</p>
 
 		<h2>Lessons Learned</h2>
@@ -441,23 +440,46 @@
 				the rasterization and geometry-representation topics from class.
 			</li>
 			<li>
-				<strong>Coverage was one of our biggest constraints.</strong> The holes in our trained output were
-				one of the biggest problems we ran into. They came from sparse initial points and small initial
-				Gaussians, and we could not fix them by only tuning the loss. We also had to increase point
-				density, adjust the initial scale, and use densification. This made the sampling and optimization
-				material from class much more concrete.
+				<strong>Coverage and transparency are tied to the background.</strong> The holes in our trained
+				output were one of the biggest problems we ran into. For opaque meshes, adjusting the initial scale
+				and using densification helped fill the gaps. For transparent objects, the problem remained:
+				lower opacity could make the comparison look correct even though the final splat still had holes
+				and incorrect colors. We learned that a good side-by-side image does not always mean the splat is
+				fully formed, so we also need to inspect the final model in the viewer. This made the blending and
+				transparency material from class much more concrete.
 			</li>
 			<li>
-				<strong>TODO:</strong> Need one more lesson (maybe related to emissive textures?)
+				<strong>Coordinate conventions need to be tested early.</strong> Small differences between
+				Blender's camera and rotation conventions and SuperSplat's viewer caused cameras to mismatch and
+				made otherwise reasonable results look wrong. We fixed the main camera issues, but the rotation
+				mapping remained incorrect. We learned to check transforms with simple scenes before debugging
+				the rest of the pipeline.
 			</li>
 		</ul>
 
 		<h2>Results</h2>
 		<p>
-			The committed trained monkey splat contains 156,113 Gaussians at SH degree 3. The committed
-			reference set contains 24 Blender views at 1024&times;1024 resolution. The PLY can be downloaded and
-			opened in SuperSplat.
+			We found the most success with opaque meshes. The textured monkey, the test cube with a light shader,
+			and the metal ring with reflections all produced usable splats. The metal ring's reflections change as
+			the camera rotates, which is visible in the reference renders. The committed monkey splat contains
+			156,113 Gaussians at SH degree 3. The committed reference set contains 24 Blender views at
+			1024&times;1024 resolution. The PLY can be downloaded and opened in SuperSplat.
 		</p>
+		<p>
+			Transparent objects remain a limitation. In reference/render comparisons they can look correct
+			because the splat's transparency blends with the background, but the final splat can still have
+			holes and incorrect coloring.
+		</p>
+
+		<h3>Initial vs. Final Splat</h3>
+		<div class="placeholder">
+			TODO: add the initial monkey splat with large color blobs next to the final trained splat.
+		</div>
+
+		<h3>Training Progression</h3>
+		<div class="placeholder">
+			TODO: add <code>train_eval</code> comparisons at 500, 2500, 5000, and final iterations.
+		</div>
 
 		<h3>Reference-View Metrics</h3>
 		<p class="muted">
@@ -483,9 +505,28 @@
 			TODO: add side-by-side comparison images from <code>evaluate.py</code>.
 		</div>
 
+		<h3>Other Scenes</h3>
+		<p class="muted">
+			Reference renders for the metal ring and test cube. Trained comparisons will be added.
+		</p>
+		<div class="gallery">
+			<img src="assets/reference/metal_ring_cam00.jpg" alt="Metal ring reference view from camera 00">
+			<img src="assets/reference/metal_ring_cam08.jpg" alt="Metal ring reference view from camera 08">
+			<img src="assets/reference/test_cam00.jpg" alt="Test cube reference view from camera 00">
+			<img src="assets/reference/test_cam08.jpg" alt="Test cube reference view from camera 08">
+		</div>
+		<div class="placeholder">
+			TODO: add trained splat comparisons for the test cube and metal ring.
+		</div>
+
+		<h3>Transparent Objects</h3>
+		<div class="placeholder">
+			TODO: add a transparent-object example if available.
+		</div>
+
 		<h3>Reference Views</h3>
 		<p class="muted">
-			These are six of the 24 Blender reference renders used to train and evaluate the splat.
+			These are six of the 24 Blender reference renders used to train and evaluate the monkey splat.
 		</p>
 		<div class="gallery">
 			<img src="assets/reference/monkey_cam00.jpg" alt="Monkey reference view from camera 00">
@@ -568,29 +609,34 @@
 		</ol>
 
 		<h2>Contributions</h2>
-		<p class="muted">Contribution details are still being finalized.</p>
-		<table>
-			<tr>
-				<th>Team Member</th>
-				<th>Contributions</th>
-			</tr>
-			<tr>
-				<td>Travis Le</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-			<tr>
-				<td>Andrew Kim</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-			<tr>
-				<td>Bharagth Ravindhran</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-			<tr>
-				<td>Emma Yang</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-		</table>
+		<p>
+			All members contributed to testing and integration. The main responsibilities were:
+		</p>
+		<ul>
+			<li>
+				<strong>Bharagth Ravindhran — Sampling and initial Gaussian conversion.</strong> Implemented mesh
+				loading and area-weighted triangle sampling in <code>sample.py</code>, sampled texture colors and
+				surface normals with barycentric coordinates, generated the point-cloud <code>.npy</code> output,
+				and built the initial Gaussian parameters used by training, including position,
+				spherical-harmonic color, scale, rotation, and opacity.
+			</li>
+			<li>
+				<strong>Travis Le — Training and point-cloud visualization.</strong> Implemented the training
+				loop in <code>train.py</code>, integrated <code>gsplat</code> rasterization and densification,
+				added background compositing, checkpointing, and the spherical-harmonic schedule, and built the
+				point-cloud visualization used to inspect the sampled geometry.
+			</li>
+			<li>
+				<strong>Andrew Kim — Material and texture support.</strong> Worked on <code>.mtl</code> parsing,
+				texture loading and mapping, and material color and normal handling so sampled points keep the
+				appearance of the original mesh.
+			</li>
+			<li>
+				<strong>Emma Yang — Blender setup and emissive-texture support.</strong> Built the Blender scene
+				setup and camera orbit in <code>setup_scene.py</code>, produced the reference and background-only
+				renders plus <code>cameras.json</code>, and worked on emissive-texture support for materials.
+			</li>
+		</ul>
 
 		<footer>
 			CS184/284A Final Project &middot; Fall 2026 &middot; Page last updated December 2026
