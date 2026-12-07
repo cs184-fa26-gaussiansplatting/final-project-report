@@ -239,6 +239,123 @@
 			background: #000;
 		}
 
+		.progression {
+			margin: 1rem 0 1.5rem;
+			padding: 16px;
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			background: var(--soft);
+		}
+
+		.progression-step {
+			margin: 0;
+			animation: progression-enter 240ms ease-out;
+		}
+
+		.progression-step[hidden] {
+			display: none;
+		}
+
+		.progression-views {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+			max-width: 900px;
+			margin: 0 auto;
+		}
+
+		.progression-views.single-view {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.progression-view {
+			min-width: 0;
+			margin: 0;
+			overflow: hidden;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			background: #fff;
+		}
+
+		.progression-view img {
+			display: block;
+			width: 100%;
+			aspect-ratio: 2 / 1;
+			object-fit: contain;
+			background: #111;
+		}
+
+		.progression-view-label {
+			display: block;
+			margin: 0;
+			padding: 0.35rem 0.6rem;
+			background: #fff;
+			color: var(--muted);
+			font-size: 0.85rem;
+		}
+
+		.progression-step > figcaption {
+			margin-top: 0.65rem;
+			font-weight: 600;
+		}
+
+		.progression-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			margin-top: 14px;
+		}
+
+		.progression-controls button {
+			padding: 7px 12px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: #fff;
+			color: var(--ink);
+			font: inherit;
+			cursor: pointer;
+		}
+
+		.progression-controls button:hover:not(:disabled) {
+			border-color: var(--accent);
+		}
+
+		.progression-controls button:disabled {
+			color: var(--muted);
+			cursor: not-allowed;
+			opacity: 0.6;
+		}
+
+		.progression-status {
+			min-width: 180px;
+			text-align: center;
+			color: var(--muted);
+			font-size: 0.92rem;
+		}
+
+		@keyframes progression-enter {
+			from { opacity: 0.45; transform: translateY(4px); }
+			to { opacity: 1; transform: translateY(0); }
+		}
+
+		@media (max-width: 520px) {
+			.progression {
+				padding: 10px;
+			}
+
+			.progression-views:not(.single-view) {
+				grid-template-columns: minmax(0, 1fr);
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.progression-step {
+				animation: none;
+			}
+		}
+
 	</style>
 
 </head>
@@ -471,62 +588,278 @@
 			holes and incorrect coloring.
 		</p>
 
-		<h3>Initial vs. Final Splat</h3>
-		<div class="placeholder">
-			TODO: add the initial monkey splat with large color blobs next to the final trained splat.
+		<h3>Splat Viewer</h3>
+
+		<iframe class="viewer-frame" src="all_splats.html" title="Interactive trained Gaussian splats"></iframe>
+
+		<h3>Milestone vs. Final Splat</h3>
+		<div class="gallery">
+			<img src="assets/evals/test_cube/initial_splat_cube.png" alt="Initial splat of test cube from milestone">
+			<img src="assets/evals/test_cube/final_splat_cube.png" alt="Final splat of test cube">
 		</div>
 
 		<h3>Training Progression</h3>
-		<div class="placeholder">
-			TODO: add <code>train_eval</code> comparisons at 500, 2500, 5000, and final iterations.
+		<h4>Metal Ring</h4>
+		<div class="progression" data-progression aria-label="Metal ring training progression">
+			<figure class="progression-step" data-label="500 iterations">
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/metal_ring/metal_ring_500.png" alt="Metal ring splat after 500 iterations">
+					</div>
+				</div>
+				<figcaption>500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="2,500 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/metal_ring/metal_ring_2500.png" alt="Metal ring splat after 2,500 iterations">
+					</div>
+				</div>
+				<figcaption>2,500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="5,000 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/metal_ring/metal_ring_5000.png" alt="Metal ring splat after 5,000 iterations">
+					</div>
+				</div>
+				<figcaption>5,000 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Final (10,000 iterations)" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/metal_ring/metal_ring_final.png" alt="Metal ring splat after training (10,000 iterations)">
+					</div>
+				</div>
+				<figcaption>Final (10,000 iterations)</figcaption>
+			</figure>
+			<div class="progression-controls">
+				<button type="button" data-previous aria-label="Previous metal ring training step" disabled>Previous</button>
+				<span class="progression-status" data-status aria-live="polite" aria-atomic="true"></span>
+				<button type="button" data-next aria-label="Next metal ring training step">Next</button>
+				<button type="button" data-play aria-pressed="false">Play progression</button>
+			</div>
+		</div>
+		<h4>Monkey (front and back views)</h4>
+		<div class="progression" data-progression aria-label="Monkey training progression">
+			<figure class="progression-step" data-label="500 iterations">
+				<div class="progression-views">
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_500.png" alt="Monkey splat after 500 iterations">
+						<span class="progression-view-label">Front</span>
+					</div>
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_back_500.png" alt="Monkey splat from behind after 500 iterations">
+						<span class="progression-view-label">Back</span>
+					</div>
+				</div>
+				<figcaption>500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="2,500 iterations" hidden>
+				<div class="progression-views">
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_2500.png" alt="Monkey splat after 2,500 iterations">
+						<span class="progression-view-label">Front</span>
+					</div>
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_back_2500.png" alt="Monkey splat from behind after 2,500 iterations">
+						<span class="progression-view-label">Back</span>
+					</div>
+				</div>
+				<figcaption>2,500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Final (10,000 iterations)" hidden>
+				<div class="progression-views">
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_final.png" alt="Monkey splat after training (10,000 iterations)">
+						<span class="progression-view-label">Front</span>
+					</div>
+					<div class="progression-view">
+						<img src="assets/evals/monkey/monkey_back_final.png" alt="Monkey splat from behind after training (10,000 iterations)">
+						<span class="progression-view-label">Back</span>
+					</div>
+				</div>
+				<figcaption>Final (10,000 iterations)</figcaption>
+			</figure>
+			<div class="progression-controls">
+				<button type="button" data-previous aria-label="Previous monkey training step" disabled>Previous</button>
+				<span class="progression-status" data-status aria-live="polite" aria-atomic="true"></span>
+				<button type="button" data-next aria-label="Next monkey training step">Next</button>
+				<button type="button" data-play aria-pressed="false">Play progression</button>
+			</div>
+		</div>
+		<h4>Rusted Car</h4>
+		<div class="progression" data-progression aria-label="Rusted car training progression">
+			<figure class="progression-step" data-label="500 iterations">
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/rusty_car/rusty_car_500.png" alt="Rusted car splat after 500 iterations">
+					</div>
+				</div>
+				<figcaption>500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="2,500 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/rusty_car/rusty_car_2500.png" alt="Rusted car splat after 2,500 iterations">
+					</div>
+				</div>
+				<figcaption>2,500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="5,000 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/rusty_car/rusty_car_5000.png" alt="Rusted car splat after 5,000 iterations">
+					</div>
+				</div>
+				<figcaption>5,000 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Final (10,000 iterations)" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/rusty_car/rusty_car_final.png" alt="Rusted car splat after training (10,000 iterations)">
+					</div>
+				</div>
+				<figcaption>Final (10,000 iterations)</figcaption>
+			</figure>
+			<div class="progression-controls">
+				<button type="button" data-previous aria-label="Previous rusted car training step" disabled>Previous</button>
+				<span class="progression-status" data-status aria-live="polite" aria-atomic="true"></span>
+				<button type="button" data-next aria-label="Next metal ring training step">Next</button>
+				<button type="button" data-play aria-pressed="false">Play progression</button>
+			</div>
 		</div>
 
-		<h3>Reference-View Metrics</h3>
-		<p class="muted">
-			These values will be filled in from the final <code>evaluate.py</code> run.
-		</p>
-		<table class="metrics">
-			<tr>
-				<th>Metric</th>
-				<th>Value</th>
-			</tr>
-			<tr>
-				<td>Mean PSNR</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-			<tr>
-				<td>Mean SSIM</td>
-				<td><span class="todo">TODO</span></td>
-			</tr>
-		</table>
-
-		<h3>Reference/Render Comparison</h3>
-		<div class="placeholder">
-			TODO: add side-by-side comparison images from <code>evaluate.py</code>.
-		</div>
-
-		<h3>Other Scenes</h3>
-		<p class="muted">
-			Reference renders of animals and objects with various textures and materials.
-		</p>
-		<div class="gallery">
-			<img src="assets/reference/metal_ring_cam00.jpg" alt="Metal ring reference view from camera 00">
-			<img src="assets/reference/bear.png" alt="GO BEARS!">
-			<img src="assets/reference/discoball.png" alt="Disco ball">
-			<img src="assets/reference/lamp_cam03.png" alt="Lamp reference view from camera 03">
-			<img src="assets/reference/monkey_cam20.jpg" alt="Monkey reference view from camera 20">
-			<img src="assets/reference/axe.png" alt="Axe">
-			<img src="assets/reference/rusted-car.png" alt="Rusted car">
-			<img src="assets/reference/flag.png" alt="American flag">
-			<img src="assets/reference/test_cam00.jpg" alt="Test cube reference view from camera 00">
-		</div>
-		<div class="placeholder">
-			TODO: add trained splat comparisons for the test cube and metal ring.
+		<h3>Reference/Final Splat Comparison</h3>
+		<div class="progression" data-progression aria-label="Reference vs. Splat">
+			<figure class="progression-step" data-label="Axe">
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/axe.png" alt="Axe reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Axe</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Bear" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/bear.png" alt="Bear reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Bear</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Disco Ball" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/disco_ball.png" alt="Disco ball reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Disco Ball</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Flag" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/flag.png" alt="Flag reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Flag</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Metal Ring" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/metal_ring.png" alt="Metal ring reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Metal Ring</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Monkey" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/monkey.png" alt="Monkey reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Monkey</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Rusted Car" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/rusty_car.png" alt="Rusted car reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Rusted Car</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Lamp" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/lamp.png" alt="Lamp reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Lamp</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Cube" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/all/cube.png" alt="Cube reference and splat comparison">
+					</div>
+				</div>
+				<figcaption>Cube</figcaption>
+			</figure>
+			<div class="progression-controls">
+				<button type="button" data-previous aria-label="Previous reference/splat comparison" disabled>Previous</button>
+				<span class="progression-status" data-status aria-live="polite" aria-atomic="true"></span>
+				<button type="button" data-next aria-label="Next reference/splat comparison">Next</button>
+				<button type="button" data-play aria-pressed="false">Play progression</button>
+			</div>
 		</div>
 
 		<h3>Transparent Objects</h3>
-		<div class="placeholder">
-			TODO: add a transparent-object example if available.
+		<div class="progression" data-progression aria-label="Disco ball training progression">
+			<figure class="progression-step" data-label="500 iterations">
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/disco_ball/disco_ball_500.png" alt="Disco ball splat after 500 iterations">
+					</div>
+				</div>
+				<figcaption>500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="2,500 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/disco_ball/disco_ball_2500.png" alt="Disco ball splat after 2,500 iterations">
+					</div>
+				</div>
+				<figcaption>2,500 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="5,000 iterations" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/disco_ball/disco_ball_5000.png" alt="Disco ball splat after 5,000 iterations">
+					</div>
+				</div>
+				<figcaption>5,000 iterations</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Final (10,000 iterations)" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/disco_ball/disco_ball_final.png" alt="Disco ball splat after training (10,000 iterations)">
+					</div>
+				</div>
+				<figcaption>Final (10,000 iterations)</figcaption>
+			</figure>
+			<figure class="progression-step" data-label="Final splat in SuperSplat" hidden>
+				<div class="progression-views single-view">
+					<div class="progression-view">
+						<img src="assets/evals/disco_ball/disco_ball_splat.png" alt="Disco ball splat viewed in SuperSplat">
+					</div>
+				</div>
+				<figcaption>Final disco ball splat in SuperSplat</figcaption>
+			</figure>
+			<div class="progression-controls">
+				<button type="button" data-previous aria-label="Previous disco ball training step" disabled>Previous</button>
+				<span class="progression-status" data-status aria-live="polite" aria-atomic="true"></span>
+				<button type="button" data-next aria-label="Next disco ball training step">Next</button>
+				<button type="button" data-play aria-pressed="false">Play progression</button>
+			</div>
 		</div>
 
 		<h3>Reference Views</h3>
@@ -540,17 +873,6 @@
 			<img src="assets/reference/monkey_cam12.jpg" alt="Monkey reference view from camera 12">
 			<img src="assets/reference/monkey_cam16.jpg" alt="Monkey reference view from camera 16">
 			<img src="assets/reference/monkey_cam20.jpg" alt="Monkey reference view from camera 20">
-		</div>
-
-		<h3>View the Splat</h3>
-		<p>
-			<a href="https://raw.githubusercontent.com/cs184-fa26-gaussiansplatting/final-project-code/main/output/monkey/trained.ply">Download the trained PLY</a>
-			and open it in <a href="https://superspl.at/editor">SuperSplat</a>.
-		</p>
-
-		<h3>Showcase Clip</h3>
-		<div class="placeholder">
-			TODO: add a short orbit clip or GIF of the trained splat for the final showcase.
 		</div>
 
 		<h2>References</h2>
@@ -647,5 +969,68 @@
 			CS184/284A Final Project &middot; Fall 2026 &middot; Page last updated December 2026
 		</footer>
 	</div>
+		<script>
+			document.querySelectorAll("[data-progression]").forEach((progression) => {
+				const steps = Array.from(progression.querySelectorAll(".progression-step"));
+				const previousButton = progression.querySelector("[data-previous]");
+				const nextButton = progression.querySelector("[data-next]");
+				const playButton = progression.querySelector("[data-play]");
+				const status = progression.querySelector("[data-status]");
+				let currentStep = 0;
+				let playbackTimer;
+
+				const stopPlayback = () => {
+					window.clearInterval(playbackTimer);
+					playbackTimer = undefined;
+					playButton.setAttribute("aria-pressed", "false");
+					playButton.textContent = "Play progression";
+				};
+
+				const showStep = (index) => {
+					currentStep = index;
+					steps.forEach((step, stepIndex) => {
+						step.hidden = stepIndex !== currentStep;
+					});
+					status.textContent = `Step ${currentStep + 1} of ${steps.length} - ${steps[currentStep].dataset.label}`;
+					previousButton.disabled = currentStep === 0;
+					nextButton.disabled = currentStep === steps.length - 1;
+				};
+
+				const advance = () => {
+					if (currentStep === steps.length - 1) {
+						stopPlayback();
+						return;
+					}
+					showStep(currentStep + 1);
+					if (currentStep === steps.length - 1) {
+						stopPlayback();
+						playButton.textContent = "Play again";
+					}
+				};
+
+				previousButton.addEventListener("click", () => {
+					stopPlayback();
+					showStep(Math.max(0, currentStep - 1));
+				});
+				nextButton.addEventListener("click", () => {
+					stopPlayback();
+					showStep(Math.min(steps.length - 1, currentStep + 1));
+				});
+				playButton.addEventListener("click", () => {
+					if (playbackTimer !== undefined) {
+						stopPlayback();
+						return;
+					}
+					if (currentStep === steps.length - 1) {
+						showStep(0);
+					}
+					playButton.setAttribute("aria-pressed", "true");
+					playButton.textContent = "Pause";
+					playbackTimer = window.setInterval(advance, 2200);
+				});
+
+				showStep(currentStep);
+			});
+		</script>
 </body>
 </html>
